@@ -1,6 +1,6 @@
 # JellyFlag
 
-Jellyfin plugin that shows small language flags in the **upper-left corner of poster cards**
+Jellyfin plugin that shows small language flags in the **lower-left corner of poster cards**
 (library grids, collections, favorites, search, home rows). Languages are parsed from the file name:
 
 | Library type | Example file name | Preset |

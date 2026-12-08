@@ -2,7 +2,7 @@
   "category": "General",
   "guid": "7247cf21-c9f4-4f54-97bb-3f99f3101ce0",
   "name": "JellyFlag",
-  "description": "Shows language flags (parsed from file names) in the upper-left corner of poster cards.",
+  "description": "Shows language flags (parsed from file names) in the lower-left corner of poster cards.",
   "overview": "Language flags on posters, configurable per library.",
   "owner": "local",
   "targetAbi": "12.4.0.0",

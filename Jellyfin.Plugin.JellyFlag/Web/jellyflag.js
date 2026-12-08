@@ -1,4 +1,4 @@
-/* JellyFlag client: adds language flag badges to poster cards (top-left). */
+/* JellyFlag client: adds language flag badges to poster cards (bottom-left). */
 (function () {
     'use strict';
 
@@ -14,7 +14,7 @@
 
     var style = document.createElement('style');
     style.textContent =
-        '.jellyflag-badge{position:absolute;top:.4em;left:.4em;z-index:2;display:flex;gap:3px;pointer-events:none}' +
+        '.jellyflag-badge{position:absolute;bottom:.6em;left:.4em;z-index:2;display:flex;gap:3px;pointer-events:none}' +
         '.jellyflag-badge img{width:1.6em;height:1.2em;object-fit:cover;border-radius:2px;' +
         'box-shadow:0 0 0 1px rgba(0,0,0,.45),0 1px 3px rgba(0,0,0,.6)}';
     document.head.appendChild(style);
