@@ -28,6 +28,20 @@ sudo systemctl restart jellyfin
 ```
 Hard-refresh the browser afterwards. If File Transformation is missing, the Jellyfin log says so and no flags are shown.
 
+## Install via Jellyfin plugin repository
+In Dashboard → Plugins → Repositories add:
+
+`https://raw.githubusercontent.com/pravussum/jellyflag/main/manifest.json`
+
+Then install **JellyFlag** from the catalog (plus File Transformation) and restart Jellyfin.
+
+## Releasing
+Push a four-part version tag; the `Release` workflow tests, builds, creates the GitHub release with the zip, and commits the new entry (checksum, URL) to `manifest.json` on `main`:
+```bash
+git tag v1.0.0.0 && git push github v1.0.0.0
+```
+The target Jellyfin version comes from `targetAbi` in `meta.json`.
+
 ## Development
 - Tests: `podman run --rm -v "$PWD":/src:Z -w /src/Jellyfin.Plugin.JellyFlag.Tests mcr.microsoft.com/dotnet/sdk:10.0 dotnet test`
 - Server: `Plugin.cs`, `InjectionService.cs` (registers the index.html transformation by reflection), `Api/JellyFlagController.cs` (`/JellyFlag/Languages`, script and flag assets), `LanguageParser.cs`, `FlagMap.cs`.

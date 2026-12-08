@@ -1,0 +1,60 @@
+name: Release
+
+# Push a tag like v1.0.0.0 (four-part, as Jellyfin expects) to build, publish a release
+# and update manifest.json on main.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Version from tag
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Tag must look like v1.2.3.4"; exit 1; }
+          echo "VERSION=$V" >> "$GITHUB_ENV"
+
+      - name: Test
+        run: dotnet test Jellyfin.Plugin.JellyFlag.Tests
+
+      - name: Build
+        run: >
+          dotnet publish Jellyfin.Plugin.JellyFlag -c Release -o out
+          -p:Version=$VERSION -p:AssemblyVersion=$VERSION -p:FileVersion=$VERSION
+
+      - name: Package
+        run: |
+          jq --arg v "$VERSION" '.version = $v' meta.json > out/meta.json
+          mkdir -p dist
+          (cd out && zip -j "../dist/JellyFlag_${VERSION}.zip" Jellyfin.Plugin.JellyFlag.dll meta.json)
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" "dist/JellyFlag_${VERSION}.zip"
+          --title "JellyFlag $VERSION" --generate-notes
+
+      - name: Update manifest.json on main
+        run: |
+          git fetch origin main
+          git checkout -B main origin/main
+          scripts/update-manifest.sh "$VERSION" "dist/JellyFlag_${VERSION}.zip" \
+            "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/JellyFlag_${VERSION}.zip" \
+            "$(jq -r .targetAbi meta.json)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add manifest.json
+          git commit -m "Update manifest for $VERSION"
+          git push origin main
