@@ -1,0 +1,30 @@
+# Build output
+bin/
+obj/
+out/
+dist/
+publish/
+*.zip
+
+# Test results / coverage
+TestResults/
+coverage/
+*.trx
+
+# IDE / editor
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.swp
+.DS_Store
+
+# Local / secrets
+.env
+*.local
+appsettings.Development.json
+
+# NuGet
+*.nupkg
+packages/

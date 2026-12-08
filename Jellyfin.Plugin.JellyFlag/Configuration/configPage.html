@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>JellyFlag</title>
+</head>
+<body>
+<div id="JellyFlagConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-select,emby-checkbox">
+    <div data-role="content">
+        <div class="content-primary">
+            <h2>JellyFlag – language flags</h2>
+            <p>Flags are shown in the upper-left corner of poster cards. Languages are read from the file name; choose how per library.
+               Requires the <b>File Transformation</b> plugin.</p>
+            <form id="JellyFlagForm">
+                <div id="jfLibraries"></div>
+                <div class="fieldDescription">Preset <code>MovieSuffix</code>: <code>Title (1998) - de en.mp4</code> &nbsp;|&nbsp;
+                    <code>TvBeforeEpisode</code>: <code>Show de en S01E02.mp4</code> &nbsp;|&nbsp;
+                    <code>Custom</code>: your own .NET regex with a <code>(?&lt;langs&gt;…)</code> group.</div>
+                <br>
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="jfFlagOverrides">Flag overrides (language=country, comma separated)</label>
+                    <input id="jfFlagOverrides" is="emby-input" type="text" placeholder="en=us, pt=br" />
+                </div>
+                <div>
+                    <button is="emby-button" type="submit" class="raised button-submit block emby-button"><span>Save</span></button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script type="text/javascript">
+        (function () {
+            var pluginId = '7247cf21-c9f4-4f54-97bb-3f99f3101ce0';
+            var page = document.querySelector('#JellyFlagConfigPage');
+            var PRESETS = ['MovieSuffix', 'TvBeforeEpisode', 'Custom'];
+            var SAMPLES = { MovieSuffix: 'Fear and Loathing in Las Vegas (1998) - de en.mp4', TvBeforeEpisode: 'Babylon Berlin de S01E02.mp4', Custom: '' };
+            var folders = [];
+
+            function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+            function defaultPreset(type) { return String(type).toLowerCase() === 'tvshows' ? 'TvBeforeEpisode' : 'MovieSuffix'; }
+
+            function rowHtml(f, rule) {
+                var enabledDefault = ['movies', 'tvshows'].indexOf(String(f.CollectionType).toLowerCase()) >= 0;
+                var enabled = rule ? rule.Enabled : enabledDefault;
+                var preset = rule ? rule.Preset : defaultPreset(f.CollectionType);
+                var opts = PRESETS.map(function (p) { return '<option value="' + p + '"' + (p === preset ? ' selected' : '') + '>' + p + '</option>'; }).join('');
+                return '<div class="jfRow" data-id="' + esc(f.ItemId) + '" style="margin-bottom:1.5em">' +
+                    '<label class="checkboxContainer"><input type="checkbox" is="emby-checkbox" class="jfEnabled"' + (enabled ? ' checked' : '') + ' /><span>' + esc(f.Name) + ' (' + esc(f.CollectionType || 'mixed') + ')</span></label>' +
+                    '<div class="selectContainer"><select is="emby-select" class="jfPreset emby-select-withcolor emby-select">' + opts + '</select></div>' +
+                    '<div class="inputContainer"><input is="emby-input" class="jfCustom" type="text" placeholder="Custom regex, e.g. \\s-\\s(?<langs>[a-z]{2,3}(?:\\s+[a-z]{2,3})*)$" value="' + esc(rule ? rule.CustomRegex : '') + '" /></div>' +
+                    '<div class="inputContainer"><input is="emby-input" class="jfSample" type="text" placeholder="Sample file name to test" value="' + esc(SAMPLES[preset] || '') + '" /></div>' +
+                    '<div class="jfResult fieldDescription"></div></div>';
+            }
+
+            function test(row) {
+                var q = '?preset=' + encodeURIComponent(row.querySelector('.jfPreset').value) +
+                    '&customRegex=' + encodeURIComponent(row.querySelector('.jfCustom').value) +
+                    '&fileName=' + encodeURIComponent(row.querySelector('.jfSample').value);
+                return ApiClient.getJSON(ApiClient.getUrl('JellyFlag/Test' + q)).then(function (r) {
+                    var out = row.querySelector('.jfResult');
+                    out.textContent = r.Ok ? (r.Languages.length ? 'Detected: ' + r.Languages.map(function (l) { return l.Language + '→' + (l.Flag || '?'); }).join(', ') : 'No languages detected') : 'Invalid: ' + r.Error;
+                    return r.Ok;
+                });
+            }
+
+            page.addEventListener('pageshow', function () {
+                Dashboard.showLoadingMsg();
+                Promise.all([ApiClient.getPluginConfiguration(pluginId), ApiClient.getJSON(ApiClient.getUrl('Library/VirtualFolders'))]).then(function (res) {
+                    var cfg = res[0]; folders = res[1];
+                    var rules = {};
+                    (cfg.Rules || []).forEach(function (r) { rules[String(r.LibraryId).toLowerCase()] = r; });
+                    page.querySelector('#jfLibraries').innerHTML = folders.map(function (f) { return rowHtml(f, rules[String(f.ItemId).toLowerCase()]); }).join('');
+                    page.querySelector('#jfFlagOverrides').value = (cfg.FlagOverrides || []).map(function (o) { return o.Language + '=' + o.Country; }).join(', ');
+                    page.querySelectorAll('.jfRow').forEach(function (row) {
+                        row.querySelectorAll('.jfPreset,.jfCustom,.jfSample').forEach(function (el) {
+                            el.addEventListener('change', function () { test(row); });
+                        });
+                        row.querySelector('.jfPreset').addEventListener('change', function (e) {
+                            if (SAMPLES[e.target.value]) { row.querySelector('.jfSample').value = SAMPLES[e.target.value]; }
+                            test(row);
+                        });
+                        test(row);
+                    });
+                    Dashboard.hideLoadingMsg();
+                });
+            });
+
+            page.querySelector('#JellyFlagForm').addEventListener('submit', function (e) {
+                e.preventDefault();
+                Dashboard.showLoadingMsg();
+                var rows = Array.prototype.slice.call(page.querySelectorAll('.jfRow'));
+                Promise.all(rows.map(function (row) { return row.querySelector('.jfEnabled').checked ? test(row) : Promise.resolve(true); })).then(function (oks) {
+                    if (oks.indexOf(false) >= 0) { Dashboard.hideLoadingMsg(); Dashboard.alert('Fix invalid patterns before saving.'); return; }
+                    ApiClient.getPluginConfiguration(pluginId).then(function (cfg) {
+                        cfg.Rules = rows.map(function (row) {
+                            return { LibraryId: row.getAttribute('data-id'), Enabled: row.querySelector('.jfEnabled').checked,
+                                     Preset: row.querySelector('.jfPreset').value, CustomRegex: row.querySelector('.jfCustom').value };
+                        });
+                        cfg.FlagOverrides = page.querySelector('#jfFlagOverrides').value.split(',').map(function (s) { return s.trim().split('='); })
+                            .filter(function (p) { return p.length === 2 && p[0] && p[1]; })
+                            .map(function (p) { return { Language: p[0].trim().toLowerCase(), Country: p[1].trim().toLowerCase() }; });
+                        ApiClient.updatePluginConfiguration(pluginId, cfg).then(Dashboard.processPluginConfigurationUpdateResult);
+                    });
+                });
+                return false;
+            });
+        })();
+    </script>
+</div>
+</body>
+</html>
